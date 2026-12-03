@@ -9,7 +9,6 @@ import {
   Database,
   X,
   Sparkles,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -67,10 +66,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-base sm:text-lg text-neutral-900 tracking-tight leading-tight">
                   Spartan<span className="text-sjsu-500">Trace</span>
-                </span>
-                <span className="hidden md:inline-flex items-center gap-0.5 text-[10px] font-bold text-sjsu-700 bg-sjsu-50 border border-sjsu-100 px-1.5 py-0.5 rounded">
-                  <ShieldCheck className="w-2.5 h-2.5 text-sjsu-500" />
-                  SJSU
                 </span>
               </div>
               <p className="hidden sm:block text-[10px] font-medium text-neutral-400 -mt-0.5 tracking-wide">
