@@ -3,6 +3,8 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Copies the schema and migrations into deployment/supabase with a SHA-256 manifest
+// so the exact SQL that was applied can be checked later. Nothing is sent to Supabase.
 export async function prepareSupabase(root: string, destination = resolve(root, 'deployment/supabase')) {
   const legacyUpgradeName = '202611170001_secure_workflows.sql';
   const oauthUpgradeName = '202611260001_google_oauth_sessions.sql';
@@ -26,7 +28,7 @@ export async function prepareSupabase(root: string, destination = resolve(root, 
     manifest[name] = { sha256: createHash('sha256').update(content).digest('hex'), bytes: Buffer.byteLength(content) };
   }
   await writeFile(resolve(destination, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  await writeFile(resolve(destination, 'README.txt'), `SpartanTrace Supabase deployment package\n\nGenerated only from repository source. No .env or API keys are included.\n\n1. In the project's SQL Editor, run schema.sql for a fresh install, ${v4UpgradeName} to upgrade a v3 installation, ${oauthUpgradeName} for a v2 installation, or ${legacyUpgradeName} if upgrading from the original tables.\n2. In Supabase Auth -> Providers, enable Google and enter your Google OAuth Client ID and Client Secret.\n3. In Supabase Auth -> URL Configuration, add your app origin(s) (e.g. http://localhost:5173 and http://127.0.0.1:5173) to Redirect URLs.\n4. Run npm run supabase:check to verify public readiness.\n\nThe migrations preserve records, replace permissive policies, and install server-authorized transactional workflows. Review them before running against an existing project. See docs/SUPABASE_SETUP.md in the repository for full instructions.\n`);
+  await writeFile(resolve(destination, 'README.txt'), `SpartanTrace Supabase deployment package\n\nGenerated only from repository source. No .env or API keys are included.\n\n1. In the project's SQL Editor, run schema.sql for a fresh install, ${v4UpgradeName} to upgrade a v3 installation, ${oauthUpgradeName} for a v2 installation, or ${legacyUpgradeName} if upgrading from the original tables.\n2. In Supabase Auth -> Providers, enable Google and enter your Google OAuth Client ID and Client Secret.\n3. In Supabase Auth -> URL Configuration, add your app origin(s) (e.g. http://localhost:5173 and http://127.0.0.1:5173) to Redirect URLs.\n4. Run npm run supabase:check to verify public readiness.\n\nThe migrations preserve records, replace permissive policies, and install server-authorized transactional workflows. Review them before running against an existing project. See README.md in the repository for full instructions.\n`);
   return { destination, manifest };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

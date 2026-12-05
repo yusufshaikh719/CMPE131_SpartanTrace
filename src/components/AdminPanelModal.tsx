@@ -97,6 +97,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     try {
       await dbService.resolveReport(selectedReport.id, status, user.id, user.name, adminResolutionNote);
 
+      // Confirming a report doesn't remove anything by itself; offer removal as a separate step.
+
       if (
         status === 'Confirmed' &&
         selectedReport.contentType !== 'user' &&

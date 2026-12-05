@@ -41,6 +41,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [user]);
 
+  // Clear on account change, then poll every 6 seconds.
   useEffect(() => {
     setNotifications([]);
     void refreshNotifications();

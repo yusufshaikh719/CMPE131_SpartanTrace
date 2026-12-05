@@ -54,6 +54,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     }
   };
 
+  // Poll claims so the finder sees new ones without reopening the listing.
   useEffect(() => {
     if (!listing || !user) {
       setClaims([]);
@@ -73,6 +74,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     if (!isOwner) return;
     setStatusActionLoading(true);
     try {
+      // The app can't verify a hand-off, so marking Returned is the finder's own confirmation.
       if (newStatus === 'Returned' && !window.confirm('Confirm that you have handed this item back to its accepted owner.')) {
         return;
       }

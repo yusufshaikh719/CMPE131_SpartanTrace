@@ -6,7 +6,8 @@ import { parseSupabaseConfig } from '../src/lib/supabaseConfig.ts';
 export interface HealthCheck { name: string; ok: boolean; detail: string; status?: number }
 export interface HealthReport { projectUrl: string; ready: boolean; checks: HealthCheck[] }
 
-// This probe never supplies real credentials or writes application records.
+// Read-only health check for the Supabase project in .env: schema version, public
+// listing access and the Google provider. It never signs in or writes records.
 export async function checkSupabase(url: string, key: string, _origin = 'http://localhost:5173', requestFetch: typeof fetch = fetch): Promise<HealthReport> {
   const config = parseSupabaseConfig(url, key);
   const checks: HealthCheck[] = [];

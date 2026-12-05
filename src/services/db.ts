@@ -23,6 +23,8 @@ export function requireClient() {
   return client;
 }
 
+// Must match the version returned by app_version() in supabase/schema.sql.
+const SCHEMA_VERSION = 4;
 const schemaChecks = new WeakMap<object, Promise<void>>();
 
 /** Verifies once per client instance that the required database schema version is installed. */
@@ -32,11 +34,12 @@ export async function assertDatabaseReady() {
   if (!check) {
     check = (async () => {
       let { data, error } = await client.rpc('app_version');
+      // An expired saved session makes every request fail, so drop it and retry anonymously.
       if (error && (error.code === 'PGRST301' || /jwt/i.test(error.message))) {
         await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
         ({ data, error } = await client.rpc('app_version'));
       }
-      if (error || data !== 4) {
+      if (error || data !== SCHEMA_VERSION) {
         throw new Error('SpartanTrace database setup is incomplete. Open Database Settings for setup instructions.');
       }
     })();
@@ -75,6 +78,7 @@ export async function action<T>(name: string, payload: object = {}): Promise<T> 
   return fromRow<T>(data);
 }
 
+/** Unwraps a PostgREST response, throwing on error and converting keys to camelCase. */
 async function rows<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -120,16 +124,25 @@ type ListingInput = {
 const LISTING_COLUMNS =
   'id,finder_id,finder_name,title,description,photo_url,category,location_found,date_found,status,return_date,is_removed,moderation_reason,created_at,updated_at';
 
-/** Frontend data-access layer backed by Supabase PostgREST and `app_action` RPCs. */
+/**
+ * Frontend data-access layer. Reads query tables directly and rely on row-level security;
+ * writes go through `app_action`, which checks permissions on the server.
+ *
+ * Several methods still accept user/admin id and name arguments from before the server
+ * took over identity. They are unused (prefixed with _) because the server reads the
+ * caller from the session instead of trusting values sent by the browser.
+ */
 export const dbService = {
   async isSupabaseConnected(): Promise<boolean> {
     try {
       const { data, error } = await requireClient().rpc('app_version');
-      return !error && data === 4;
+      return !error && data === SCHEMA_VERSION;
     } catch {
       return false;
     }
   },
+
+  // ---- Listings ----
 
   async getListings(options: ListingOptions = {}): Promise<Listing[]> {
     const client = await assertDatabaseReady();
@@ -179,6 +192,7 @@ export const dbService = {
   ): Promise<Listing> {
     const listing = await this.getListingById(id);
     if (!listing) throw new Error('Listing not found.');
+    // Validate the merged result so a partial edit can't leave the listing invalid.
     const updated = { ...listing, ...updates };
     validateListing(updated);
     return action('update_listing', { ...updated, id });
@@ -195,6 +209,8 @@ export const dbService = {
   async deleteListing(id: string): Promise<void> {
     await action('delete_listing', { id });
   },
+
+  // ---- Claims ----
 
   async getClaimsForListing(listingId: string): Promise<Claim[]> {
     return allRows<Claim>((start, end) =>
@@ -234,6 +250,8 @@ export const dbService = {
     return action('claim_status', { id, status });
   },
 
+  // ---- Messaging ----
+
   async getConversations(_userId: string): Promise<Conversation[]> {
     return action('conversations');
   },
@@ -254,6 +272,8 @@ export const dbService = {
   async sendMessage(id: string, _senderId: string, _senderName: string, content: string): Promise<Message> {
     return action('send_message', { id, content });
   },
+
+  // ---- Lost-item alerts ----
 
   async getAlerts(userId: string): Promise<LostItemAlert[]> {
     return allRows<LostItemAlert>((start, end) =>
@@ -282,6 +302,8 @@ export const dbService = {
     await action('delete_alert', { id });
   },
 
+  // ---- Notifications ----
+
   async getNotifications(userId: string): Promise<AppNotification[]> {
     return allRows<AppNotification>((start, end) =>
       requireClient()
@@ -301,6 +323,8 @@ export const dbService = {
   async markAllNotificationsRead(_userId: string): Promise<void> {
     await action('read_all_notifications');
   },
+
+  // ---- Reports and moderation ----
 
   async createReport(data: Omit<ReportItem, 'id' | 'status' | 'createdAt'>): Promise<ReportItem> {
     return action('create_report', data);
@@ -348,6 +372,8 @@ export const dbService = {
   ): Promise<UserProfile> {
     return action('suspend_user', { id, isSuspended, reason });
   },
+
+  // ---- Admin ----
 
   async getUsers(): Promise<UserProfile[]> {
     return allRows<UserProfile>((start, end) =>

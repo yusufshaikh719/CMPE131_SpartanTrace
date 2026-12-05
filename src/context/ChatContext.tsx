@@ -29,6 +29,8 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState('');
 
+  // Polls can finish after the user signs out or switches accounts; these refs let
+  // them check that the result still belongs to the current user and conversation.
   const userId = useRef(user?.id);
   userId.current = user?.id;
   const activeId = useRef<string>();

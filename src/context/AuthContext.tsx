@@ -25,6 +25,7 @@ const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes of inactivity
 const validEmail = (email: string) => /^[^\s@]+@sjsu\.edu$/i.test(email);
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Authentication failed.');
 
+/** Reads an error Supabase put in the redirect URL after OAuth, then removes it from the address bar. */
 function consumeOAuthCallbackError(): string {
   const searchParams = new URLSearchParams(window.location.search);
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
@@ -53,6 +54,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lastActivity = useRef(Date.now());
   const sessionRef = useRef<string | null>(null);
+  // Bumped on every sign-in/sign-out. Async work compares against it and drops its
+  // result if the user changed while it was running.
   const generation = useRef(0);
   const signOutPending = useRef<Promise<void> | null>(null);
   const loginPending = useRef(false);
@@ -214,6 +217,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll'] as const;
     events.forEach((event) => window.addEventListener(event, onActivity, { passive: true }));
 
+    // Every 15 s: report activity to the server if there was any (keeps the server-side
+    // session alive), otherwise just re-check the profile for suspension or role changes.
     let lastSent = lastActivity.current;
     const timer = setInterval(async () => {
       const current = generation.current;
